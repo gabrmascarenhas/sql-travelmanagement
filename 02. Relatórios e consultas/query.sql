@@ -1,6 +1,6 @@
 -- AMBIENTE DE DADOS – 25.2 | Professora Isaura Cardoso
 -- Cenário 2: Sistema de Viagens | MySQL 8.0.16+
--- Execute após creation.sql e population.sql.
+-- Execute após creation.sql, foreign_keys.sql e population.sql.
 -- Consultas somente de leitura: não alteram os registros.
 USE sistema_viagens;
 
@@ -56,7 +56,7 @@ ORDER BY c.nome, pt.nome, pt.id_ponto;
 
 -- 3. Análise de gastos por tipo e custo por pessoa
 -- Pergunta: quanto cada viagem gasta por categoria e por participante?
--- Os valores nominais são separados por moeda para não misturar BRL, USD etc.
+-- Cada despesa é convertida para BRL antes da soma por categoria.
 -- A quantidade de pessoas é agregada antes do JOIN, evitando multiplicar gastos.
 -- NULL no custo por pessoa significa que a viagem não possui participantes.
 WITH participantes AS (
@@ -64,24 +64,22 @@ WITH participantes AS (
     FROM participacao_viagem
     GROUP BY id_viagem
 ), gastos AS (
-    SELECT id_viagem, id_tipo_despesa, id_moeda, SUM(valor) AS total
+    SELECT id_viagem, id_tipo_despesa, SUM(valor * taxa_conversao_brl) AS total_brl
     FROM despesa
-    GROUP BY id_viagem, id_tipo_despesa, id_moeda
+    GROUP BY id_viagem, id_tipo_despesa
 )
 SELECT
     v.id_viagem,
     v.nome_ferias AS viagem,
     COALESCE(td.descricao, 'Sem despesas') AS tipo_despesa,
-    m.codigo AS moeda,
     COALESCE(p.quantidade, 0) AS quantidade_pessoas,
-    COALESCE(g.total, 0) AS total_categoria,
-    ROUND(COALESCE(g.total, 0) / NULLIF(p.quantidade, 0), 2) AS custo_por_pessoa
+    ROUND(COALESCE(g.total_brl, 0), 2) AS total_categoria_brl,
+    ROUND(COALESCE(g.total_brl, 0) / NULLIF(p.quantidade, 0), 2) AS custo_por_pessoa_brl
 FROM viagem AS v
 LEFT JOIN participantes AS p ON p.id_viagem = v.id_viagem
 LEFT JOIN gastos AS g ON g.id_viagem = v.id_viagem
 LEFT JOIN tipo_despesa AS td ON td.id_tipo_despesa = g.id_tipo_despesa
-LEFT JOIN moeda AS m ON m.id_moeda = g.id_moeda
-ORDER BY v.id_viagem, td.descricao, m.codigo;
+ORDER BY v.id_viagem, g.total_brl DESC, td.descricao;
 
 -- 4. Resumo de viagens: custo total e pessoas
 -- Pergunta: quais viagens são mais caras e quantas pessoas participam delas?
