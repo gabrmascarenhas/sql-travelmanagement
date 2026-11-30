@@ -1,3 +1,6 @@
+-- Execute após creation.sql e antes de population.sql.
+USE sistema_viagens;
+
 -- Chaves estrangeiras
 
 ALTER TABLE ponto_turistico
